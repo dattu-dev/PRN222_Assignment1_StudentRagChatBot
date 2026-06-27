@@ -21,6 +21,7 @@ public partial class AppDbContext
             entity.Property(user => user.NormalizedEmail).HasMaxLength(256);
             entity.Property(user => user.FullName).HasMaxLength(150);
             entity.Property(user => user.PasswordHash).HasMaxLength(500);
+            entity.Property(user => user.Role).HasMaxLength(20).HasDefaultValue("Student");
             entity.Property(user => user.IsActive).HasDefaultValue(true);
             entity.Property(user => user.CreatedAt)
                 .HasPrecision(0)
@@ -51,6 +52,11 @@ public partial class AppDbContext
         {
             entity.Property(chunk => chunk.SectionTitle).HasMaxLength(250);
             entity.Property(chunk => chunk.VectorId).HasMaxLength(100);
+        });
+
+        modelBuilder.Entity<Document>(entity =>
+        {
+            entity.Property(doc => doc.FileHash).HasMaxLength(64);
         });
 
         modelBuilder.Entity<ChatConversation>(entity =>

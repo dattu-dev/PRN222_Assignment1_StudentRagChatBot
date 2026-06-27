@@ -1,4 +1,4 @@
-﻿using System.Text.RegularExpressions;
+using System.Text.RegularExpressions;
 using BusinessLogic.DTOs;
 using BusinessLogic.Validation;
 using BusinessObjects.Entities;
@@ -33,6 +33,34 @@ public sealed class AuthService : IAuthService
             NormalizedEmail = Normalize(register.Email),
             FullName = register.FullName.Trim(),
             PasswordHash = _passwordHasher.HashPassword(register.Password),
+            Role = "Student",
+            IsActive = true,
+            CreatedAt = DateTime.UtcNow
+        };
+
+        await _userRepository.AddUserAsync(user, cancellationToken);
+        await _userRepository.SaveChangesAsync(cancellationToken);
+
+        return MapAuthenticatedUser(user);
+    }
+
+    public async Task<AuthenticatedUserDto> CreateLecturerAsync(
+        CreateLecturerDto dto,
+        CancellationToken cancellationToken = default)
+    {
+        // Tái dụng validate bằng cách chuyển sang RegisterDto
+        var asRegister = new RegisterDto(dto.UserName, dto.Email, dto.FullName, dto.Password, dto.ConfirmPassword);
+        await ValidateRegisterAsync(asRegister, cancellationToken);
+
+        var user = new AppUser
+        {
+            UserName = dto.UserName.Trim(),
+            NormalizedUserName = Normalize(dto.UserName),
+            Email = dto.Email.Trim(),
+            NormalizedEmail = Normalize(dto.Email),
+            FullName = dto.FullName.Trim(),
+            PasswordHash = _passwordHasher.HashPassword(dto.Password),
+            Role = "Lecturer",
             IsActive = true,
             CreatedAt = DateTime.UtcNow
         };
@@ -62,6 +90,69 @@ public sealed class AuthService : IAuthService
         }
 
         return MapAuthenticatedUser(user);
+    }
+
+    public async Task<IReadOnlyList<UserListItemDto>> GetAllUsersAsync(CancellationToken cancellationToken = default)
+    {
+        IReadOnlyList<AppUser> users = await _userRepository.GetAllUsersAsync(cancellationToken);
+
+        return users.Select(user => new UserListItemDto(
+            user.UserId,
+            user.UserName,
+            user.Email,
+            user.FullName,
+            user.Role,
+            user.IsActive,
+            user.CreatedAt)).ToList();
+    }
+
+    public async Task<bool> UpdateUserRoleAsync(UpdateUserRoleDto dto, CancellationToken cancellationToken = default)
+    {
+        if (dto.TargetUserId == dto.AdminUserId)
+        {
+            throw new BusinessValidationException(
+            [
+                new ValidationError(string.Empty, "Bạn không thể tự thay đổi quyền của chính mình.")
+            ]);
+        }
+
+        AppUser? user = await _userRepository.GetByIdAsync(dto.TargetUserId, cancellationToken);
+        if (user is null)
+        {
+            return false;
+        }
+
+        if (dto.NewRole != "Admin" && dto.NewRole != "Lecturer" && dto.NewRole != "Student")
+        {
+            throw new BusinessValidationException(
+            [
+                new ValidationError(string.Empty, "Quyền không hợp lệ.")
+            ]);
+        }
+
+        user.Role = dto.NewRole;
+        await _userRepository.SaveChangesAsync(cancellationToken);
+        return true;
+    }
+
+    public async Task<bool> ResetUserPasswordAsync(ResetUserPasswordDto dto, CancellationToken cancellationToken = default)
+    {
+        AppUser? user = await _userRepository.GetByIdAsync(dto.TargetUserId, cancellationToken);
+        if (user is null)
+        {
+            return false;
+        }
+
+        var errors = new List<ValidationError>();
+        ValidateText(errors, nameof(dto.NewPassword), dto.NewPassword, "Mật khẩu mới", 6, 100);
+        if (errors.Count > 0)
+        {
+            throw new BusinessValidationException(errors);
+        }
+
+        user.PasswordHash = _passwordHasher.HashPassword(dto.NewPassword);
+        await _userRepository.SaveChangesAsync(cancellationToken);
+        return true;
     }
 
     private async Task ValidateRegisterAsync(
@@ -156,6 +247,7 @@ public sealed class AuthService : IAuthService
             user.UserId,
             user.UserName,
             user.Email,
-            user.FullName);
+            user.FullName,
+            user.Role);
     }
 }

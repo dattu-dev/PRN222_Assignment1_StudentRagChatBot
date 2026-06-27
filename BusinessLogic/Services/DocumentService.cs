@@ -1,4 +1,5 @@
-﻿using System.Globalization;
+using System.Globalization;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
 using AIService.Models;
@@ -15,6 +16,7 @@ public sealed class DocumentService : IDocumentService
 {
     private readonly IDocumentRepository _documentRepository;
     private readonly IUserRepository _userRepository;
+    private readonly ILecturerCourseRepository _lecturerCourseRepository;
     private readonly IFileSignatureValidator _fileSignatureValidator;
     private readonly IDocumentTextExtractor _textExtractor;
     private readonly ITextChunkingService _textChunkingService;
@@ -24,6 +26,7 @@ public sealed class DocumentService : IDocumentService
     public DocumentService(
         IDocumentRepository documentRepository,
         IUserRepository userRepository,
+        ILecturerCourseRepository lecturerCourseRepository,
         IFileSignatureValidator fileSignatureValidator,
         IDocumentTextExtractor textExtractor,
         ITextChunkingService textChunkingService,
@@ -32,6 +35,7 @@ public sealed class DocumentService : IDocumentService
     {
         _documentRepository = documentRepository;
         _userRepository = userRepository;
+        _lecturerCourseRepository = lecturerCourseRepository;
         _fileSignatureValidator = fileSignatureValidator;
         _textExtractor = textExtractor;
         _textChunkingService = textChunkingService;
@@ -48,6 +52,7 @@ public sealed class DocumentService : IDocumentService
             filter.ChapterId,
             filter.SearchTerm,
             filter.UploadedByUserId,
+            filter.LecturerAssignedUserId,
             cancellationToken);
 
         return documents.Select(MapListItem).ToList();
@@ -63,7 +68,7 @@ public sealed class DocumentService : IDocumentService
             includeChunks: true,
             cancellationToken);
 
-        return document is null || document.UploadedByUserId != userId
+        return document is null
             ? null
             : MapDetails(document);
     }
@@ -78,7 +83,7 @@ public sealed class DocumentService : IDocumentService
             includeChunks: false,
             cancellationToken);
 
-        return document is null || document.UploadedByUserId != userId
+        return document is null
             ? null
             : new DocumentFileDto(
                 document.DocumentId,
@@ -89,9 +94,11 @@ public sealed class DocumentService : IDocumentService
 
     public async Task<IReadOnlyList<SubjectOptionDto>> GetSubjectsAsync(
         int userId,
+        bool isCourseHeadOnly = false,
+        bool isLecturerAssignedOnly = false,
         CancellationToken cancellationToken = default)
     {
-        IReadOnlyList<Subject> subjects = await _documentRepository.GetSubjectsAsync(userId, cancellationToken);
+        IReadOnlyList<Subject> subjects = await _documentRepository.GetSubjectsAsync(userId, isCourseHeadOnly, isLecturerAssignedOnly, cancellationToken);
 
         return subjects
             .Select(subject => new SubjectOptionDto(subject.SubjectId, subject.Code, subject.Name))
@@ -123,6 +130,12 @@ public sealed class DocumentService : IDocumentService
     {
         await ValidateUploadAsync(upload, cancellationToken);
 
+        Chapter? chapter = await _documentRepository.GetChapterByIdAsync(upload.ChapterId, null, cancellationToken);
+        if (chapter is null || chapter.SubjectId != upload.SubjectId)
+        {
+            throw new BusinessValidationException([new ValidationError(nameof(upload.ChapterId), "Chương không hợp lệ hoặc không thuộc môn học này.")]);
+        }
+
         string originalFileName = Path.GetFileName(upload.OriginalFileName);
         string fileExtension = Path.GetExtension(originalFileName).ToLowerInvariant();
         string storedFileName = $"{Guid.NewGuid():N}{fileExtension}";
@@ -147,12 +160,16 @@ public sealed class DocumentService : IDocumentService
                 ]);
             }
 
-            Chapter chapter = await _documentRepository.GetOrCreateChapterAsync(
-                upload.SubjectId,
-                upload.UploadedByUserId,
-                upload.ChapterTitle,
-                cancellationToken);
-            await _documentRepository.SaveChangesAsync(cancellationToken);
+            // Bước 4.1 – Kiểm tra trùng lặp SHA-256
+            string fileHash = await ComputeSha256HashAsync(tempPhysicalPath, cancellationToken);
+            Document? duplicate = await _documentRepository.GetDocumentByHashAsync(fileHash, upload.SubjectId, cancellationToken);
+            if (duplicate is not null)
+            {
+                throw new BusinessValidationException(
+                [
+                    new ValidationError("File", $"File này đã tồn tại trong môn học ('{duplicate.Title}'). Vui lòng upload file khác.")
+                ]);
+            }
 
             string relativePath = Path.Combine(
                 "uploads",
@@ -179,6 +196,7 @@ public sealed class DocumentService : IDocumentService
                     : upload.ContentType,
                 FileExtension = fileExtension,
                 FileSizeBytes = upload.FileSizeBytes,
+                FileHash = fileHash,
                 ProcessingStatus = DocumentProcessingStatus.Uploaded.ToString(),
                 UploadedAt = DateTime.UtcNow
             };
@@ -291,9 +309,17 @@ public sealed class DocumentService : IDocumentService
         {
             errors.Add(new ValidationError(nameof(upload.SubjectId), "Vui lòng chọn môn học."));
         }
-        else if (!await _documentRepository.SubjectExistsAsync(upload.SubjectId, upload.UploadedByUserId, cancellationToken))
+        else
         {
-            errors.Add(new ValidationError(nameof(upload.SubjectId), "Môn học không tồn tại hoặc đã bị vô hiệu hóa."));
+            // Chốt chặn bảo mật: chỉ CourseHead mới được upload
+            LecturerCourse? assignment = await _lecturerCourseRepository.GetAssignmentAsync(
+                upload.UploadedByUserId, upload.SubjectId, cancellationToken);
+
+            if (assignment is null || assignment.AccessLevel != "CourseHead")
+            {
+                errors.Add(new ValidationError(nameof(upload.SubjectId),
+                    "Bạn không có quyền Trưởng bộ môn của môn học này."));
+            }
         }
 
         if (upload.UploadedByUserId <= 0)
@@ -312,8 +338,11 @@ public sealed class DocumentService : IDocumentService
             }
         }
 
-        ValidateText(errors, nameof(upload.ChapterTitle), upload.ChapterTitle, 250, required: true);
-        ValidateMinimumLength(errors, nameof(upload.ChapterTitle), upload.ChapterTitle, "Tên chương", 2);
+        if (upload.ChapterId <= 0)
+        {
+            errors.Add(new ValidationError(nameof(upload.ChapterId), "Chương không hợp lệ."));
+        }
+
         ValidateText(errors, nameof(upload.Title), upload.Title, DocumentUploadRules.MaxTitleLength, required: true);
         ValidateMinimumLength(errors, nameof(upload.Title), upload.Title, "Tiêu đề", 2);
         ValidateText(errors, nameof(upload.Description), upload.Description, DocumentUploadRules.MaxDescriptionLength, required: false);
@@ -810,5 +839,12 @@ public sealed class DocumentService : IDocumentService
             document.Chapter?.Title,
             document.UploadedByUser?.FullName,
             chunks);
+    }
+
+    private static async Task<string> ComputeSha256HashAsync(string filePath, CancellationToken cancellationToken)
+    {
+        await using FileStream stream = File.OpenRead(filePath);
+        byte[] hashBytes = await SHA256.HashDataAsync(stream, cancellationToken);
+        return Convert.ToHexString(hashBytes).ToLowerInvariant();
     }
 }

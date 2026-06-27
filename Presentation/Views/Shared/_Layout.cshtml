@@ -1,4 +1,7 @@
-﻿<!DOCTYPE html>
+@using System.Security.Claims
+@using BusinessLogic.Services
+@inject IDocumentService DocumentService
+<!DOCTYPE html>
 <html lang="vi">
 <head>
     <meta charset="utf-8" />
@@ -25,12 +28,32 @@
                         <li class="nav-item">
                             <a class="nav-link text-dark" asp-area="" asp-controller="Document" asp-action="Index">Tài liệu</a>
                         </li>
-                        <li class="nav-item">
-                            <a class="nav-link text-dark" asp-area="" asp-controller="Document" asp-action="Create">Tải lên</a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link text-dark" asp-area="" asp-controller="Chat" asp-action="Index">Chatbot</a>
-                        </li>
+                        @if (User.IsInRole("Lecturer"))
+                        {
+                            var userIdClaim = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+                            if (int.TryParse(userIdClaim, out int userId))
+                            {
+                                var courseHeadSubjects = await DocumentService.GetSubjectsAsync(userId, true, false);
+                                if (courseHeadSubjects.Count > 0)
+                                {
+                                    <li class="nav-item">
+                                        <a class="nav-link text-dark" asp-area="" asp-controller="Document" asp-action="Create">Tải lên</a>
+                                    </li>
+                                }
+                            }
+                        }
+                        @if (!User.IsInRole("Admin"))
+                        {
+                            <li class="nav-item">
+                                <a class="nav-link text-dark" asp-area="" asp-controller="Chat" asp-action="Index">Chatbot</a>
+                            </li>
+                        }
+                        @if (User.IsInRole("Admin"))
+                        {
+                            <li class="nav-item">
+                                <a class="nav-link text-danger fw-bold" asp-area="" asp-controller="Admin" asp-action="ManageUsers">Quản trị</a>
+                            </li>
+                        }
                     </ul>
                     <ul class="navbar-nav">
                         @if (User.Identity?.IsAuthenticated == true)

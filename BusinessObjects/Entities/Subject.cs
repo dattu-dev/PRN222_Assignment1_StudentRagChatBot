@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 
 namespace BusinessObjects.Entities;
@@ -20,4 +20,6 @@ public partial class Subject
     public virtual ICollection<Chapter> Chapters { get; set; } = new List<Chapter>();
 
     public virtual ICollection<Document> Documents { get; set; } = new List<Document>();
+
+    public ICollection<LecturerCourse> LecturerCourses { get; set; } = new List<LecturerCourse>();
 }

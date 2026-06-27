@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 
 namespace BusinessObjects.Entities;
@@ -30,6 +30,8 @@ public partial class Document
     public string ProcessingStatus { get; set; } = null!;
 
     public int ChunkCount { get; set; }
+
+    public string? FileHash { get; set; }
 
     public DateTime UploadedAt { get; set; }
 

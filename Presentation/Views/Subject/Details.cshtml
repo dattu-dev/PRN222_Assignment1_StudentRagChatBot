@@ -11,7 +11,10 @@
         <p class="text-muted mb-0">@(Model.Subject.Description ?? "Chưa có mô tả")</p>
     </div>
     <div class="d-flex gap-2">
-        <a class="btn btn-outline-secondary" asp-action="Edit" asp-route-id="@Model.Subject.SubjectId">Sửa môn học</a>
+        @if (User.IsInRole("Admin"))
+        {
+            <a class="btn btn-outline-secondary" asp-action="Edit" asp-route-id="@Model.Subject.SubjectId">Sửa môn học</a>
+        }
     </div>
 </div>
 
@@ -26,7 +29,15 @@
 }
 
 <div class="card border-0 shadow-sm">
-    <div class="card-header bg-white fw-semibold">Danh sách chương</div>
+    <div class="card-header bg-white fw-semibold d-flex align-items-center justify-content-between">
+        <span>Danh sách chương</span>
+        @if (Model.Subject.IsCourseHead)
+        {
+            <button type="button" class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#createChapterModal">
+                Tạo chương mới
+            </button>
+        }
+    </div>
     <div class="table-responsive">
         <table class="table align-middle mb-0">
             <thead class="table-light">
@@ -57,23 +68,26 @@
                         <td>@chapter.DocumentCount</td>
                         <td>@chapter.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</td>
                         <td class="text-end">
-                            @if (chapter.DocumentCount == 0)
+                            @if (Model.Subject.IsCourseHead)
                             {
-                                <form asp-action="DeleteChapter"
-                                      asp-route-subjectId="@Model.Subject.SubjectId"
-                                      asp-route-chapterId="@chapter.ChapterId"
-                                      method="post"
-                                      class="d-inline"
-                                      onsubmit="return confirm('Xóa chương này?');">
-                                    <button class="btn btn-sm btn-outline-danger" type="submit">Xóa</button>
-                                </form>
-                            }
-                            else
-                            {
-                                <button class="btn btn-sm btn-outline-danger" type="button" disabled
-                                        title="Hãy xóa tài liệu trong chương trước.">
-                                    Xóa
-                                </button>
+                                @if (chapter.DocumentCount == 0)
+                                {
+                                    <form asp-action="DeleteChapter"
+                                          asp-route-subjectId="@Model.Subject.SubjectId"
+                                          asp-route-chapterId="@chapter.ChapterId"
+                                          method="post"
+                                          class="d-inline"
+                                          onsubmit="return confirm('Xóa chương này?');">
+                                        <button class="btn btn-sm btn-outline-danger" type="submit">Xóa</button>
+                                    </form>
+                                }
+                                else
+                                {
+                                    <button class="btn btn-sm btn-outline-danger" type="button" disabled
+                                            title="Hãy xóa tài liệu trong chương trước.">
+                                        Xóa
+                                    </button>
+                                }
                             }
                         </td>
                     </tr>
@@ -83,3 +97,35 @@
         </table>
     </div>
 </div>
+
+@if (Model.Subject.IsCourseHead)
+{
+    <!-- Create Chapter Modal -->
+    <div class="modal fade" id="createChapterModal" tabindex="-1" aria-labelledby="createChapterModalLabel" aria-hidden="true">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <form asp-action="CreateChapter" method="post">
+                    <div class="modal-header">
+                        <h5 class="modal-title" id="createChapterModalLabel">Tạo chương mới</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+                    <div class="modal-body">
+                        <input type="hidden" name="SubjectId" value="@Model.Subject.SubjectId" />
+                        <div class="mb-3">
+                            <label class="form-label">Tên chương</label>
+                            <input type="text" name="Title" class="form-control" required minlength="2" maxlength="250" />
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Mô tả (tùy chọn)</label>
+                            <textarea name="Description" class="form-control" rows="3" maxlength="1000"></textarea>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Hủy</button>
+                        <button type="submit" class="btn btn-primary">Lưu</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+}

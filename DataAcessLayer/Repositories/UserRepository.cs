@@ -18,6 +18,21 @@ public sealed class UserRepository : IUserRepository
             .FirstOrDefaultAsync(user => user.UserId == userId, cancellationToken);
     }
 
+    public async Task<IReadOnlyList<AppUser>> GetAllUsersAsync(CancellationToken cancellationToken = default)
+    {
+        return await BuildUserQuery()
+            .OrderBy(u => u.FullName)
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<AppUser>> GetLecturersAsync(CancellationToken cancellationToken = default)
+    {
+        return await BuildUserQuery()
+            .Where(u => u.Role == "Lecturer")
+            .OrderBy(u => u.FullName)
+            .ToListAsync(cancellationToken);
+    }
+
     public Task<AppUser?> GetByUserNameOrEmailAsync(
         string userNameOrEmail,
         CancellationToken cancellationToken = default)

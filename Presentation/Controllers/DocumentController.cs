@@ -42,31 +42,48 @@ public sealed class DocumentController : Controller
 
         chapterId = await NormalizeChapterFilterAsync(subjectId, chapterId, currentUserId, cancellationToken);
 
-        var filter = new DocumentFilterDto(subjectId, chapterId, searchTerm, currentUserId);
+        bool isLecturer = User.IsInRole("Lecturer");
+        int? lecturerAssignedUserId = isLecturer ? currentUserId : null;
+
+        var filter = new DocumentFilterDto(subjectId, chapterId, searchTerm, null, lecturerAssignedUserId);
 
         var viewModel = new DocumentIndexViewModel
         {
             SubjectId = subjectId,
             ChapterId = chapterId,
             SearchTerm = searchTerm,
-            Documents = await _documentService.GetDocumentsAsync(filter, cancellationToken)
+            Documents = await _documentService.GetDocumentsAsync(filter, cancellationToken),
+            CanUpload = false
         };
+
+        if (isLecturer)
+        {
+            var courseHeadSubjects = await _documentService.GetSubjectsAsync(currentUserId, true, false, cancellationToken);
+            viewModel.CanUpload = courseHeadSubjects.Count > 0;
+        }
 
         await PopulateSelectListsAsync(viewModel, subjectId, chapterId, cancellationToken);
 
         return View(viewModel);
     }
 
+    [Authorize(Roles = "Lecturer")]
     public async Task<IActionResult> Create(CancellationToken cancellationToken)
     {
         var viewModel = new DocumentUploadViewModel();
         await PopulateSelectListsAsync(viewModel, null, cancellationToken);
+
+        if (viewModel.Subjects.Count == 0)
+        {
+            ViewBag.ErrorMessage = "Bạn không phải trưởng bộ môn của bất kỳ môn học nào nên không thể tải tài liệu lên.";
+        }
 
         return View(viewModel);
     }
 
     [HttpPost]
     [ValidateAntiForgeryToken]
+    [Authorize(Roles = "Lecturer")]
     [RequestSizeLimit(DocumentUploadRules.MaxFileSizeBytes)]
     public async Task<IActionResult> Create(
         DocumentUploadViewModel viewModel,
@@ -92,7 +109,7 @@ public sealed class DocumentController : Controller
                 {
                     UploadedByUserId = GetCurrentUserId(),
                     SubjectId = viewModel.SubjectId,
-                    ChapterTitle = viewModel.ChapterTitle,
+                    ChapterId = viewModel.ChapterId,
                     Title = viewModel.Title,
                     Description = viewModel.Description,
                     OriginalFileName = viewModel.File.FileName,
@@ -167,6 +184,7 @@ public sealed class DocumentController : Controller
 
     [HttpPost]
     [ValidateAntiForgeryToken]
+    [Authorize(Roles = "Lecturer")]
     public async Task<IActionResult> Delete(int id, CancellationToken cancellationToken)
     {
         bool deleted = await _documentService.DeleteDocumentAsync(
@@ -184,6 +202,7 @@ public sealed class DocumentController : Controller
 
     [HttpPost]
     [ValidateAntiForgeryToken]
+    [Authorize(Roles = "Lecturer")]
     public async Task<IActionResult> ReIndex(int id, CancellationToken cancellationToken)
     {
         try
@@ -213,7 +232,7 @@ public sealed class DocumentController : Controller
         int? selectedChapterId,
         CancellationToken cancellationToken)
     {
-        viewModel.Subjects = await BuildSubjectSelectListAsync(selectedSubjectId, cancellationToken);
+        viewModel.Subjects = await BuildSubjectSelectListAsync(selectedSubjectId, false, User.IsInRole("Lecturer"), cancellationToken);
         viewModel.Chapters = await BuildChapterSelectListAsync(selectedSubjectId, selectedChapterId, cancellationToken);
     }
 
@@ -222,15 +241,28 @@ public sealed class DocumentController : Controller
         int? selectedSubjectId,
         CancellationToken cancellationToken)
     {
-        viewModel.Subjects = await BuildSubjectSelectListAsync(selectedSubjectId, cancellationToken);
+        viewModel.Subjects = await BuildSubjectSelectListAsync(selectedSubjectId, true, false, cancellationToken);
+        viewModel.Chapters = await BuildChapterSelectListAsync(selectedSubjectId, null, cancellationToken);
+    }
+
+    [HttpGet]
+    [Authorize]
+    public async Task<IActionResult> GetChapters(int subjectId, CancellationToken cancellationToken)
+    {
+        var chapters = await _documentService.GetChaptersAsync(subjectId, GetCurrentUserId(), cancellationToken);
+        return Json(chapters.Select(c => new { value = c.ChapterId, text = c.Title }));
     }
 
     private async Task<List<SelectListItem>> BuildSubjectSelectListAsync(
         int? selectedSubjectId,
+        bool isCourseHeadOnly,
+        bool isLecturerAssignedOnly,
         CancellationToken cancellationToken)
     {
         IReadOnlyList<SubjectOptionDto> subjects = await _documentService.GetSubjectsAsync(
             GetCurrentUserId(),
+            isCourseHeadOnly,
+            isLecturerAssignedOnly,
             cancellationToken);
 
         var items = new List<SelectListItem>

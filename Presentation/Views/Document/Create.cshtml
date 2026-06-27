@@ -16,7 +16,18 @@
 
         <div class="card border-0 shadow-sm">
             <div class="card-body p-4">
-                <form asp-action="Create" method="post" enctype="multipart/form-data">
+                @if (ViewBag.ErrorMessage != null)
+                {
+                    <div class="alert alert-warning">
+                        @ViewBag.ErrorMessage
+                    </div>
+                    <div class="d-flex justify-content-end">
+                        <a asp-action="Index" class="btn btn-outline-secondary">Quay lại</a>
+                    </div>
+                }
+                else
+                {
+                    <form asp-action="Create" method="post" enctype="multipart/form-data">
                     <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
 
                     <div class="mb-3">
@@ -26,9 +37,11 @@
                     </div>
 
                     <div class="mb-3">
-                        <label asp-for="ChapterTitle" class="form-label"></label>
-                        <input asp-for="ChapterTitle" class="form-control" placeholder="VD: Chapter 1, Tổng quan, Bài 1" />
-                        <span asp-validation-for="ChapterTitle" class="text-danger"></span>
+                        <label asp-for="ChapterId" class="form-label"></label>
+                        <select asp-for="ChapterId" asp-items="Model.Chapters" class="form-select">
+                            <option value="">-- Chọn chương --</option>
+                        </select>
+                        <span asp-validation-for="ChapterId" class="text-danger"></span>
                     </div>
 
                     <div class="mb-3">
@@ -54,7 +67,8 @@
                         <a asp-action="Index" class="btn btn-outline-secondary">Hủy</a>
                         <button type="submit" class="btn btn-primary">Tải lên và xử lý</button>
                     </div>
-                </form>
+                    </form>
+                }
             </div>
         </div>
     </div>
@@ -62,4 +76,24 @@
 
 @section Scripts {
     <partial name="_ValidationScriptsPartial" />
+    <script>
+        document.getElementById('SubjectId').addEventListener('change', function () {
+            var subjectId = this.value;
+            var chapterSelect = document.getElementById('ChapterId');
+            chapterSelect.innerHTML = '<option value="">-- Chọn chương --</option>';
+
+            if (subjectId) {
+                fetch(`/Document/GetChapters?subjectId=${subjectId}`)
+                    .then(response => response.json())
+                    .then(data => {
+                        data.forEach(chapter => {
+                            var option = document.createElement('option');
+                            option.value = chapter.value;
+                            option.textContent = chapter.text;
+                            chapterSelect.appendChild(option);
+                        });
+                    });
+            }
+        });
+    </script>
 }

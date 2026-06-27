@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using BusinessObjects.Entities;
 using Microsoft.EntityFrameworkCore;
@@ -23,6 +23,8 @@ public partial class AppDbContext : DbContext
     public virtual DbSet<EmbeddingModel> EmbeddingModels { get; set; }
 
     public virtual DbSet<Subject> Subjects { get; set; }
+
+    public virtual DbSet<LecturerCourse> LecturerCourses { get; set; }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -131,6 +133,31 @@ public partial class AppDbContext : DbContext
             entity.Property(e => e.Description).HasMaxLength(1000);
             entity.Property(e => e.IsActive).HasDefaultValue(true);
             entity.Property(e => e.Name).HasMaxLength(200);
+        });
+
+        modelBuilder.Entity<LecturerCourse>(entity =>
+        {
+            entity.HasKey(lc => lc.LecturerCourseId);
+
+            entity.HasIndex(lc => new { lc.UserId, lc.SubjectId }, "UX_LecturerCourses_User_Subject")
+                .IsUnique();
+
+            entity.HasIndex(lc => lc.UserId, "IX_LecturerCourses_UserId");
+            entity.HasIndex(lc => lc.SubjectId, "IX_LecturerCourses_SubjectId");
+
+            entity.Property(lc => lc.AccessLevel).HasMaxLength(20);
+
+            entity.HasOne(lc => lc.User)
+                .WithMany(u => u.LecturerCourses)
+                .HasForeignKey(lc => lc.UserId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("FK_LecturerCourses_AppUsers");
+
+            entity.HasOne(lc => lc.Subject)
+                .WithMany(s => s.LecturerCourses)
+                .HasForeignKey(lc => lc.SubjectId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("FK_LecturerCourses_Subjects");
         });
 
         OnModelCreatingPartial(modelBuilder);

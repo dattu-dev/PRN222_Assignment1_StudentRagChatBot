@@ -4,7 +4,8 @@ public sealed record DocumentFilterDto(
     int? SubjectId,
     int? ChapterId,
     string? SearchTerm,
-    int? UploadedByUserId = null);
+    int? UploadedByUserId = null,
+    int? LecturerAssignedUserId = null);
 
 public sealed record DocumentListItemDto(
     int DocumentId,
@@ -75,7 +76,7 @@ public sealed class DocumentUploadDto
 
     public int SubjectId { get; init; }
 
-    public string ChapterTitle { get; init; } = string.Empty;
+    public int ChapterId { get; init; }
 
     public string Title { get; init; } = string.Empty;
 

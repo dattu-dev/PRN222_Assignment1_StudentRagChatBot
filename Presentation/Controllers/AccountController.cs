@@ -1,4 +1,4 @@
-﻿using System.Security.Claims;
+using System.Security.Claims;
 using BusinessLogic.DTOs;
 using BusinessLogic.Services;
 using BusinessLogic.Validation;
@@ -120,6 +120,7 @@ public sealed class AccountController : Controller
             new(ClaimTypes.NameIdentifier, user.UserId.ToString()),
             new(ClaimTypes.Name, user.UserName),
             new(ClaimTypes.Email, user.Email),
+            new(ClaimTypes.Role, user.Role),
             new("FullName", user.FullName)
         };
 
@@ -144,6 +145,18 @@ public sealed class AccountController : Controller
             return Redirect(returnUrl);
         }
 
+        // Phân hướng theo role
+        if (User.IsInRole("Admin"))
+        {
+            return RedirectToAction("Index", "Admin");
+        }
+
+        if (User.IsInRole("Lecturer"))
+        {
+            return RedirectToAction("Index", "Document");
+        }
+
+        // Student (mặc định)
         return RedirectToAction("Index", "Subject");
     }
 

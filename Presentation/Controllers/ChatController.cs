@@ -9,7 +9,7 @@ using Presentation.Models;
 
 namespace Presentation.Controllers;
 
-[Authorize]
+[Authorize(Roles = "Student,Lecturer")]
 public sealed class ChatController : Controller
 {
     private const string CurrentConversationSessionKey = "Chat.CurrentConversationId";

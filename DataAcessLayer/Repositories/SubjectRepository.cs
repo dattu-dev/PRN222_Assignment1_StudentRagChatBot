@@ -25,9 +25,21 @@ public sealed class SubjectRepository : ISubjectRepository
             .ToListAsync(cancellationToken);
     }
 
+    public async Task<IReadOnlyList<Subject>> GetAllSubjectsAsync(
+        CancellationToken cancellationToken = default)
+    {
+        return await _context.Subjects
+            .AsNoTracking()
+            .Include(subject => subject.Chapters)
+            .Include(subject => subject.Documents)
+            .Where(subject => subject.IsActive)
+            .OrderBy(subject => subject.Name)
+            .ToListAsync(cancellationToken);
+    }
+
     public Task<Subject?> GetSubjectByIdAsync(
         int subjectId,
-        int userId,
+        int? userId = null,
         CancellationToken cancellationToken = default)
     {
         return _context.Subjects
@@ -35,7 +47,7 @@ public sealed class SubjectRepository : ISubjectRepository
                 .ThenInclude(chapter => chapter.Documents)
             .Include(subject => subject.Documents)
             .FirstOrDefaultAsync(
-                subject => subject.SubjectId == subjectId && subject.CreatedByUserId == userId,
+                subject => subject.SubjectId == subjectId && (!userId.HasValue || subject.CreatedByUserId == userId.Value),
                 cancellationToken);
     }
 
@@ -83,14 +95,14 @@ public sealed class SubjectRepository : ISubjectRepository
 
     public Task<Chapter?> GetChapterByIdAsync(
         int chapterId,
-        int userId,
+        int? userId = null,
         CancellationToken cancellationToken = default)
     {
         return _context.Chapters
             .Include(chapter => chapter.Subject)
             .Include(chapter => chapter.Documents)
             .FirstOrDefaultAsync(
-                chapter => chapter.ChapterId == chapterId && chapter.Subject.CreatedByUserId == userId,
+                chapter => chapter.ChapterId == chapterId && (!userId.HasValue || chapter.Subject.CreatedByUserId == userId.Value),
                 cancellationToken);
     }
 

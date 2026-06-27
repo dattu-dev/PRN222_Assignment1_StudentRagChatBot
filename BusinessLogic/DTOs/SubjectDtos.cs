@@ -13,6 +13,7 @@ public sealed record SubjectDetailsDto(
     string Name,
     string? Description,
     DateTime CreatedAt,
+    bool IsCourseHead,
     IReadOnlyList<ChapterListItemDto> Chapters);
 
 public sealed record SubjectUpsertDto(

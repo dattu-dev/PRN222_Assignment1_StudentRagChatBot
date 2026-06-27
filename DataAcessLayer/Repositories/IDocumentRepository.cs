@@ -9,6 +9,7 @@ public interface IDocumentRepository
         int? chapterId,
         string? searchTerm,
         int? uploadedByUserId,
+        int? lecturerAssignedUserId = null,
         CancellationToken cancellationToken = default);
 
     Task<Document?> GetDocumentByIdAsync(
@@ -16,7 +17,11 @@ public interface IDocumentRepository
         bool includeChunks,
         CancellationToken cancellationToken = default);
 
-    Task<IReadOnlyList<Subject>> GetSubjectsAsync(int userId, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<Subject>> GetSubjectsAsync(
+        int userId,
+        bool isCourseHeadOnly = false,
+        bool isLecturerAssignedOnly = false,
+        CancellationToken cancellationToken = default);
 
     Task<IReadOnlyList<Chapter>> GetChaptersAsync(
         int? subjectId,
@@ -25,7 +30,7 @@ public interface IDocumentRepository
 
     Task<bool> SubjectExistsAsync(int subjectId, int userId, CancellationToken cancellationToken = default);
 
-    Task<Chapter?> GetChapterByIdAsync(int chapterId, int userId, CancellationToken cancellationToken = default);
+    Task<Chapter?> GetChapterByIdAsync(int chapterId, int? userId = null, CancellationToken cancellationToken = default);
 
     Task<Chapter> GetOrCreateChapterAsync(
         int subjectId,
@@ -34,6 +39,8 @@ public interface IDocumentRepository
         CancellationToken cancellationToken = default);
 
     Task AddDocumentAsync(Document document, CancellationToken cancellationToken = default);
+
+    Task<Document?> GetDocumentByHashAsync(string fileHash, int subjectId, CancellationToken cancellationToken = default);
 
     void DeleteDocument(Document document);
 

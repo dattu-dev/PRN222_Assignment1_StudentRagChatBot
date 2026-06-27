@@ -1,0 +1,142 @@
+@using BusinessLogic.DTOs
+@model IReadOnlyList<UserListItemDto>
+
+@{
+    ViewData["Title"] = "Quản lý người dùng";
+}
+
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
+    <div>
+        <h1 class="display-6 mb-0">Quản lý người dùng</h1>
+        <p class="text-muted mb-0">Xem danh sách, phân quyền và đặt lại mật khẩu người dùng.</p>
+    </div>
+</div>
+
+@if (TempData["SuccessMessage"] is string successMessage)
+{
+    <div class="alert alert-success">@successMessage</div>
+}
+
+@if (TempData["ErrorMessage"] is string errorMessage)
+{
+    <div class="alert alert-danger">@errorMessage</div>
+}
+
+<div class="card border-0 shadow-sm">
+    <div class="table-responsive">
+        <table class="table align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>Tên đăng nhập</th>
+                    <th>Họ và tên</th>
+                    <th>Email</th>
+                    <th>Quyền (Role)</th>
+                    <th>Trạng thái</th>
+                    <th>Ngày tạo</th>
+                    <th class="text-end">Thao tác</th>
+                </tr>
+            </thead>
+            <tbody>
+            @foreach (var user in Model)
+            {
+                <tr>
+                    <td class="fw-semibold">@user.UserName</td>
+                    <td>@user.FullName</td>
+                    <td>@user.Email</td>
+                    <td>
+                        <span class="badge @(user.Role == "Admin" ? "bg-danger" : user.Role == "Lecturer" ? "bg-primary" : "bg-secondary")">
+                            @user.Role
+                        </span>
+                    </td>
+                    <td>
+                        @if (user.IsActive)
+                        {
+                            <span class="text-success"><i class="bi bi-check-circle"></i> Đang HĐ</span>
+                        }
+                        else
+                        {
+                            <span class="text-danger"><i class="bi bi-x-circle"></i> Vô hiệu</span>
+                        }
+                    </td>
+                    <td>@user.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</td>
+                    <td class="text-end">
+                        <div class="d-inline-flex gap-2">
+                            <!-- Assign Courses Link for Lecturers -->
+                            @if (user.Role == "Lecturer")
+                            {
+                                <a class="btn btn-sm btn-outline-success" asp-controller="Admin" asp-action="AssignCourses" asp-route-lecturerId="@user.UserId">
+                                    Phân công môn
+                                </a>
+                            }
+
+                            <!-- Change Role Modal Trigger -->
+                            <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#roleModal-@user.UserId">
+                                Đổi quyền
+                            </button>
+
+                            <!-- Reset Password Modal Trigger -->
+                            <button type="button" class="btn btn-sm btn-outline-warning" data-bs-toggle="modal" data-bs-target="#passwordModal-@user.UserId">
+                                Reset Pass
+                            </button>
+                        </div>
+
+                        <!-- Change Role Modal -->
+                        <div class="modal fade text-start" id="roleModal-@user.UserId" tabindex="-1" aria-labelledby="roleModalLabel-@user.UserId" aria-hidden="true">
+                            <div class="modal-dialog">
+                                <div class="modal-content">
+                                    <form asp-action="ChangeUserRole" method="post">
+                                        <div class="modal-header">
+                                            <h5 class="modal-title" id="roleModalLabel-@user.UserId">Đổi quyền: @user.UserName</h5>
+                                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                                        </div>
+                                        <div class="modal-body">
+                                            <input type="hidden" name="targetUserId" value="@user.UserId" />
+                                            <div class="mb-3">
+                                                <label class="form-label">Chọn quyền mới</label>
+                                                <select name="newRole" class="form-select">
+                                                    <option value="Student" selected="@(user.Role == "Student")">Sinh viên (Student)</option>
+                                                    <option value="Lecturer" selected="@(user.Role == "Lecturer")">Giảng viên (Lecturer)</option>
+                                                    <option value="Admin" selected="@(user.Role == "Admin")">Quản trị viên (Admin)</option>
+                                                </select>
+                                            </div>
+                                        </div>
+                                        <div class="modal-footer">
+                                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Hủy</button>
+                                            <button type="submit" class="btn btn-primary">Lưu thay đổi</button>
+                                        </div>
+                                    </form>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Reset Password Modal -->
+                        <div class="modal fade text-start" id="passwordModal-@user.UserId" tabindex="-1" aria-labelledby="passwordModalLabel-@user.UserId" aria-hidden="true">
+                            <div class="modal-dialog">
+                                <div class="modal-content">
+                                    <form asp-action="ResetUserPassword" method="post">
+                                        <div class="modal-header">
+                                            <h5 class="modal-title" id="passwordModalLabel-@user.UserId">Reset Mật Khẩu: @user.UserName</h5>
+                                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                                        </div>
+                                        <div class="modal-body">
+                                            <input type="hidden" name="targetUserId" value="@user.UserId" />
+                                            <div class="mb-3">
+                                                <label class="form-label">Mật khẩu mới</label>
+                                                <input type="password" name="newPassword" class="form-control" required minlength="6" />
+                                            </div>
+                                        </div>
+                                        <div class="modal-footer">
+                                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Hủy</button>
+                                            <button type="submit" class="btn btn-warning">Đổi mật khẩu</button>
+                                        </div>
+                                    </form>
+                                </div>
+                            </div>
+                        </div>
+                    </td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+</div>

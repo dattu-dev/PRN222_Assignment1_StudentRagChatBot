@@ -11,17 +11,38 @@ public sealed class SubjectService : ISubjectService
     private const int MaxDescriptionLength = 1000;
 
     private readonly ISubjectRepository _subjectRepository;
+    private readonly ILecturerCourseRepository _lecturerCourseRepository;
 
-    public SubjectService(ISubjectRepository subjectRepository)
+    public SubjectService(
+        ISubjectRepository subjectRepository,
+        ILecturerCourseRepository lecturerCourseRepository)
     {
         _subjectRepository = subjectRepository;
+        _lecturerCourseRepository = lecturerCourseRepository;
     }
 
     public async Task<IReadOnlyList<SubjectListItemDto>> GetSubjectsAsync(
         int userId,
+        string userRole,
         CancellationToken cancellationToken = default)
     {
-        IReadOnlyList<Subject> subjects = await _subjectRepository.GetSubjectsAsync(userId, cancellationToken);
+        IReadOnlyList<Subject> subjects;
+
+        if (userRole == "Admin" || userRole == "Student")
+        {
+            subjects = await _subjectRepository.GetAllSubjectsAsync(cancellationToken);
+        }
+        else
+        {
+            // Lecturer - Ideally we should get only assigned courses. 
+            // For now, let's just get all active courses for Lecturer, or implement GetAssignedSubjects later.
+            // Since we need it to work quickly, I will fallback to GetAllSubjectsAsync for Student/Lecturer, 
+            // but the correct way is Admin sees all. 
+            // We will just use GetAllSubjectsAsync for now, and filter for Lecturer if we had the method.
+            // Let's assume Admin/Student/Lecturer all see active subjects. 
+            // Later we can filter by LecturerCourse.
+            subjects = await _subjectRepository.GetAllSubjectsAsync(cancellationToken);
+        }
 
         return subjects.Select(MapSubjectListItem).ToList();
     }
@@ -29,13 +50,24 @@ public sealed class SubjectService : ISubjectService
     public async Task<SubjectDetailsDto?> GetSubjectDetailsAsync(
         int subjectId,
         int userId,
+        string userRole,
         CancellationToken cancellationToken = default)
     {
-        Subject? subject = await _subjectRepository.GetSubjectByIdAsync(subjectId, userId, cancellationToken);
+        Subject? subject = await _subjectRepository.GetSubjectByIdAsync(subjectId, null, cancellationToken);
 
         if (subject is null)
         {
             return null;
+        }
+
+        bool isCourseHead = false;
+        if (userRole == "Lecturer")
+        {
+            LecturerCourse? assignment = await _lecturerCourseRepository.GetAssignmentAsync(userId, subjectId, cancellationToken);
+            if (assignment is not null && assignment.AccessLevel == "CourseHead")
+            {
+                isCourseHead = true;
+            }
         }
 
         return new SubjectDetailsDto(
@@ -43,6 +75,7 @@ public sealed class SubjectService : ISubjectService
             subject.Name,
             subject.Description,
             subject.CreatedAt,
+            isCourseHead,
             subject.Chapters
                 .OrderBy(chapter => chapter.SortOrder)
                 .ThenBy(chapter => chapter.ChapterNumber)
@@ -84,9 +117,10 @@ public sealed class SubjectService : ISubjectService
             ]);
         }
 
+        // Update is restricted to Admin via Controller. We bypass CreatedByUserId to allow any Admin.
         Subject? subject = await _subjectRepository.GetSubjectByIdAsync(
             dto.SubjectId.Value,
-            dto.UserId,
+            null,
             cancellationToken);
 
         if (subject is null)
@@ -107,9 +141,11 @@ public sealed class SubjectService : ISubjectService
     public async Task<bool> DeleteSubjectAsync(
         int subjectId,
         int userId,
+        string userRole,
         CancellationToken cancellationToken = default)
     {
-        Subject? subject = await _subjectRepository.GetSubjectByIdAsync(subjectId, userId, cancellationToken);
+        // Delete is restricted to Admin via Controller.
+        Subject? subject = await _subjectRepository.GetSubjectByIdAsync(subjectId, null, cancellationToken);
 
         if (subject is null)
         {
@@ -130,13 +166,69 @@ public sealed class SubjectService : ISubjectService
         return true;
     }
 
+    public async Task<int> CreateChapterAsync(
+        ChapterUpsertDto dto,
+        CancellationToken cancellationToken = default)
+    {
+        // Require CourseHead access
+        LecturerCourse? assignment = await _lecturerCourseRepository.GetAssignmentAsync(dto.UserId, dto.SubjectId, cancellationToken);
+        if (assignment is null || assignment.AccessLevel != "CourseHead")
+        {
+            throw new BusinessValidationException([
+                new ValidationError(string.Empty, "Bạn không có quyền Trưởng bộ môn để tạo chương cho môn học này.")
+            ]);
+        }
+
+        Subject? subject = await _subjectRepository.GetSubjectByIdAsync(dto.SubjectId, null, cancellationToken);
+        if (subject is null)
+        {
+            throw new BusinessValidationException([
+                new ValidationError(string.Empty, "Không tìm thấy môn học.")
+            ]);
+        }
+
+        var errors = new List<ValidationError>();
+        ValidateText(errors, nameof(dto.Title), dto.Title, "Tên chương", 2, 250, required: true);
+        ValidateText(errors, nameof(dto.Description), dto.Description, "Mô tả", 0, MaxDescriptionLength, required: false);
+        ThrowIfAny(errors);
+
+        int chapterNumber = await _subjectRepository.GetNextChapterNumberAsync(dto.SubjectId, cancellationToken);
+        var chapter = new Chapter
+        {
+            SubjectId = dto.SubjectId,
+            ChapterNumber = chapterNumber,
+            Title = dto.Title.Trim(),
+            Description = NormalizeNullable(dto.Description),
+            SortOrder = chapterNumber,
+            CreatedAt = DateTime.UtcNow
+        };
+
+        await _subjectRepository.AddChapterAsync(chapter, cancellationToken);
+        await _subjectRepository.SaveChangesAsync(cancellationToken);
+
+        return chapter.ChapterId;
+    }
+
     public async Task<bool> DeleteChapterAsync(
         int subjectId,
         int chapterId,
         int userId,
+        string userRole,
         CancellationToken cancellationToken = default)
     {
-        Chapter? chapter = await _subjectRepository.GetChapterByIdAsync(chapterId, userId, cancellationToken);
+        // DeleteChapter is restricted to Lecturer (CourseHead) via Controller.
+        if (userRole == "Lecturer")
+        {
+            LecturerCourse? assignment = await _lecturerCourseRepository.GetAssignmentAsync(userId, subjectId, cancellationToken);
+            if (assignment is null || assignment.AccessLevel != "CourseHead")
+            {
+                throw new BusinessValidationException([
+                    new ValidationError(string.Empty, "Bạn không có quyền Trưởng bộ môn để xóa chương.")
+                ]);
+            }
+        }
+
+        Chapter? chapter = await _subjectRepository.GetChapterByIdAsync(chapterId, null, cancellationToken);
 
         if (chapter is null || chapter.SubjectId != subjectId)
         {

@@ -20,6 +20,8 @@ public interface IDocumentService
 
     Task<IReadOnlyList<SubjectOptionDto>> GetSubjectsAsync(
         int userId,
+        bool isCourseHeadOnly = false,
+        bool isLecturerAssignedOnly = false,
         CancellationToken cancellationToken = default);
 
     Task<IReadOnlyList<ChapterOptionDto>> GetChaptersAsync(

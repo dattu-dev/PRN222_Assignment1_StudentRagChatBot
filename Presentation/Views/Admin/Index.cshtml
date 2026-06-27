@@ -1,0 +1,48 @@
+@{
+    ViewData["Title"] = "Trang Quản Trị";
+}
+
+<div class="container-fluid py-4">
+    <div class="row mb-4">
+        <div class="col">
+            <h1 class="h3 mb-0">
+                <i class="bi bi-shield-lock-fill text-danger me-2"></i>Khu vực Quản trị
+            </h1>
+            <p class="text-muted">Chào mừng Admin. Quản lý hệ thống tại đây.</p>
+        </div>
+    </div>
+
+    <div class="row g-4">
+        <!-- Cấp tài khoản Giảng viên -->
+        <div class="col-md-6 col-lg-4">
+            <div class="card h-100 shadow-sm border-0">
+                <div class="card-body d-flex flex-column">
+                    <div class="mb-3">
+                        <span class="display-6 text-primary"><i class="bi bi-person-plus-fill"></i></span>
+                    </div>
+                    <h5 class="card-title">Cấp tài khoản Giảng viên</h5>
+                    <p class="card-text text-muted flex-grow-1">Tạo tài khoản mới cho Giảng viên với mã định danh và email bộ môn.</p>
+                    <a asp-controller="Admin" asp-action="CreateLecturer" class="btn btn-primary mt-auto">
+                        <i class="bi bi-plus-circle me-1"></i> Tạo tài khoản
+                    </a>
+                </div>
+            </div>
+        </div>
+
+        <!-- Phân công môn học -->
+        <div class="col-md-6 col-lg-4">
+            <div class="card h-100 shadow-sm border-0">
+                <div class="card-body d-flex flex-column">
+                    <div class="mb-3">
+                        <span class="display-6 text-success"><i class="bi bi-book-half"></i></span>
+                    </div>
+                    <h5 class="card-title">Phân công môn học</h5>
+                    <p class="card-text text-muted flex-grow-1">Gán môn học cho từng Giảng viên và thiết lập cấp quyền (Giảng viên / Trưởng bộ môn).</p>
+                    <a asp-controller="Admin" asp-action="AssignCourses" asp-route-lecturerId="0" class="btn btn-success mt-auto" id="btnAssignCoursesPlaceholder">
+                        <i class="bi bi-person-check me-1"></i> Phân công
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

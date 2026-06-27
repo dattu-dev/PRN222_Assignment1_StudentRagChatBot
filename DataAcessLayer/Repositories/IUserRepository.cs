@@ -6,6 +6,10 @@ public interface IUserRepository
 {
     Task<AppUser?> GetByIdAsync(int userId, CancellationToken cancellationToken = default);
 
+    Task<IReadOnlyList<AppUser>> GetAllUsersAsync(CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<AppUser>> GetLecturersAsync(CancellationToken cancellationToken = default);
+
     Task<AppUser?> GetByUserNameOrEmailAsync(string userNameOrEmail, CancellationToken cancellationToken = default);
 
     Task<AppUser?> GetByNormalizedUserNameAsync(string normalizedUserName, CancellationToken cancellationToken = default);

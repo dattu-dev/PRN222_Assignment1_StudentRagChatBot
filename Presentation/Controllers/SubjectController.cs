@@ -18,21 +18,24 @@ public sealed class SubjectController : Controller
         _subjectService = subjectService;
     }
 
+    [Authorize(Roles = "Admin,Lecturer,Student")]
     public async Task<IActionResult> Index(CancellationToken cancellationToken)
     {
         var viewModel = new SubjectIndexViewModel
         {
-            Subjects = await _subjectService.GetSubjectsAsync(GetCurrentUserId(), cancellationToken)
+            Subjects = await _subjectService.GetSubjectsAsync(GetCurrentUserId(), GetCurrentUserRole(), cancellationToken)
         };
 
         return View(viewModel);
     }
 
+    [Authorize(Roles = "Admin,Lecturer,Student")]
     public async Task<IActionResult> Details(int id, CancellationToken cancellationToken)
     {
         SubjectDetailsDto? subject = await _subjectService.GetSubjectDetailsAsync(
             id,
             GetCurrentUserId(),
+            GetCurrentUserRole(),
             cancellationToken);
 
         return subject is null
@@ -40,6 +43,7 @@ public sealed class SubjectController : Controller
             : View(new SubjectDetailsViewModel { Subject = subject });
     }
 
+    [Authorize(Roles = "Admin")]
     public IActionResult Create()
     {
         return View(new SubjectFormViewModel());
@@ -47,6 +51,7 @@ public sealed class SubjectController : Controller
 
     [HttpPost]
     [ValidateAntiForgeryToken]
+    [Authorize(Roles = "Admin")]
     public async Task<IActionResult> Create(
         SubjectFormViewModel viewModel,
         CancellationToken cancellationToken)
@@ -73,11 +78,13 @@ public sealed class SubjectController : Controller
         }
     }
 
+    [Authorize(Roles = "Admin")]
     public async Task<IActionResult> Edit(int id, CancellationToken cancellationToken)
     {
         SubjectDetailsDto? subject = await _subjectService.GetSubjectDetailsAsync(
             id,
             GetCurrentUserId(),
+            GetCurrentUserRole(),
             cancellationToken);
 
         if (subject is null)
@@ -95,6 +102,7 @@ public sealed class SubjectController : Controller
 
     [HttpPost]
     [ValidateAntiForgeryToken]
+    [Authorize(Roles = "Admin")]
     public async Task<IActionResult> Edit(
         SubjectFormViewModel viewModel,
         CancellationToken cancellationToken)
@@ -137,6 +145,7 @@ public sealed class SubjectController : Controller
 
     [HttpPost]
     [ValidateAntiForgeryToken]
+    [Authorize(Roles = "Admin")]
     public async Task<IActionResult> Delete(int id, CancellationToken cancellationToken)
     {
         try
@@ -144,6 +153,7 @@ public sealed class SubjectController : Controller
             bool deleted = await _subjectService.DeleteSubjectAsync(
                 id,
                 GetCurrentUserId(),
+                GetCurrentUserRole(),
                 cancellationToken);
 
             TempData[deleted ? "SuccessMessage" : "ErrorMessage"] = deleted
@@ -161,6 +171,36 @@ public sealed class SubjectController : Controller
 
     [HttpPost]
     [ValidateAntiForgeryToken]
+    [Authorize(Roles = "Lecturer")]
+    public async Task<IActionResult> CreateChapter(
+        SubjectChapterFormViewModel viewModel,
+        CancellationToken cancellationToken)
+    {
+        if (!ModelState.IsValid)
+        {
+            TempData["ErrorMessage"] = "Dữ liệu không hợp lệ.";
+            return RedirectToAction(nameof(Details), new { id = viewModel.SubjectId });
+        }
+
+        try
+        {
+            int chapterId = await _subjectService.CreateChapterAsync(
+                new ChapterUpsertDto(null, viewModel.SubjectId, GetCurrentUserId(), viewModel.Title, viewModel.Description),
+                cancellationToken);
+
+            TempData["SuccessMessage"] = "Đã tạo chương mới.";
+        }
+        catch (BusinessValidationException ex)
+        {
+            TempData["ErrorMessage"] = ex.Errors.FirstOrDefault()?.ErrorMessage ?? "Không thể tạo chương.";
+        }
+
+        return RedirectToAction(nameof(Details), new { id = viewModel.SubjectId });
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    [Authorize(Roles = "Lecturer")]
     public async Task<IActionResult> DeleteChapter(int subjectId, int chapterId, CancellationToken cancellationToken)
     {
         try
@@ -169,6 +209,7 @@ public sealed class SubjectController : Controller
                 subjectId,
                 chapterId,
                 GetCurrentUserId(),
+                GetCurrentUserRole(),
                 cancellationToken);
 
             TempData[deleted ? "SuccessMessage" : "ErrorMessage"] = deleted
@@ -194,6 +235,11 @@ public sealed class SubjectController : Controller
         }
 
         return parsedUserId;
+    }
+
+    private string GetCurrentUserRole()
+    {
+        return User.FindFirstValue(ClaimTypes.Role) ?? "Student";
     }
 
     private void AddValidationErrors(BusinessValidationException exception)

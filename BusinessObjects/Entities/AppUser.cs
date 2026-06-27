@@ -16,6 +16,8 @@ public sealed class AppUser
 
     public string PasswordHash { get; set; } = null!;
 
+    public string Role { get; set; } = null!;
+
     public bool IsActive { get; set; }
 
     public DateTime CreatedAt { get; set; }
@@ -25,4 +27,6 @@ public sealed class AppUser
     public ICollection<Document> Documents { get; set; } = new List<Document>();
 
     public ICollection<ChatConversation> ChatConversations { get; set; } = new List<ChatConversation>();
+
+    public ICollection<LecturerCourse> LecturerCourses { get; set; } = new List<LecturerCourse>();
 }

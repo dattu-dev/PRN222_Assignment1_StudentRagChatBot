@@ -1,0 +1,107 @@
+@model Presentation.Models.AssignCoursesViewModel
+@{
+    ViewData["Title"] = $"Phân công môn học – {Model.LecturerFullName}";
+}
+
+<div class="container py-4">
+    <div class="mb-4">
+        <a asp-controller="Admin" asp-action="Index" class="text-muted text-decoration-none">
+            <i class="bi bi-arrow-left me-1"></i>Quay lại trang quản trị
+        </a>
+    </div>
+
+    <div class="card shadow-sm border-0">
+        <div class="card-header bg-success text-white py-3 d-flex align-items-center justify-content-between">
+            <h5 class="mb-0">
+                <i class="bi bi-person-check me-2"></i>Phân công môn học – <strong>@Model.LecturerFullName</strong>
+            </h5>
+            <span class="badge bg-white text-success fs-6">ID: @Model.LecturerId</span>
+        </div>
+        <div class="card-body p-4">
+            @if (TempData["SuccessMessage"] is string msg)
+            {
+                <div class="alert alert-success alert-dismissible fade show" role="alert">
+                    <i class="bi bi-check-circle me-2"></i>@msg
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
+            }
+
+            <p class="text-muted mb-4">
+                Tích chọn các môn học cần giao cho giảng viên này và đặt cấp quyền phù hợp.
+                Khi bấm <strong>Lưu cấu hình</strong>, hệ thống sẽ so sánh với dữ liệu cũ và cập nhật nguyên tử.
+            </p>
+
+            <form asp-controller="Admin" asp-action="AssignCourses" method="post" id="frmAssignCourses">
+                @Html.AntiForgeryToken()
+                <input type="hidden" asp-for="LecturerId" />
+                <input type="hidden" asp-for="LecturerFullName" />
+
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle">
+                        <thead class="table-light">
+                            <tr>
+                                <th style="width: 50px;">Giao</th>
+                                <th>Mã môn</th>
+                                <th>Tên môn học</th>
+                                <th style="width: 200px;">Cấp quyền</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @for (int i = 0; i < Model.Subjects.Count; i++)
+                            {
+                                var row = Model.Subjects[i];
+                                <tr>
+                                    <td>
+                                        <input type="hidden" name="Subjects[@i].SubjectId" value="@row.SubjectId" />
+                                        <input type="hidden" name="Subjects[@i].Code" value="@row.Code" />
+                                        <input type="hidden" name="Subjects[@i].Name" value="@row.Name" />
+                                        <div class="form-check">
+                                            <input class="form-check-input subject-check" type="checkbox"
+                                                   name="Subjects[@i].IsAssigned"
+                                                   id="chk_@row.SubjectId"
+                                                   value="true"
+                                                   @(row.IsAssigned ? "checked" : "") />
+                                        </div>
+                                    </td>
+                                    <td><code>@row.Code</code></td>
+                                    <td>@row.Name</td>
+                                    <td>
+                                        <select name="Subjects[@i].AccessLevel"
+                                                class="form-select form-select-sm access-level-select"
+                                                id="sel_@row.SubjectId"
+                                                @(!row.IsAssigned ? "disabled" : "")>
+                                            @{
+                                                bool isLecturer = row.AccessLevel == "Lecturer";
+                                            }
+                                            <option value="Lecturer" selected="@(isLecturer ? "selected" : null)">Giảng viên</option>
+                                            <option value="CourseHead" selected="@(!isLecturer ? "selected" : null)">Trưởng bộ môn</option>
+                                        </select>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="d-flex justify-content-end mt-3">
+                    <button type="submit" class="btn btn-success px-4" id="btnSaveAssignment">
+                        <i class="bi bi-save me-1"></i>Lưu cấu hình
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+    // Bật/tắt dropdown cấp quyền theo checkbox
+    document.querySelectorAll('.subject-check').forEach(function (chk) {
+        chk.addEventListener('change', function () {
+            var subjectId = this.id.replace('chk_', '');
+            var sel = document.getElementById('sel_' + subjectId);
+            if (sel) sel.disabled = !this.checked;
+        });
+    });
+</script>
+}

@@ -1,4 +1,4 @@
-﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations;
 using BusinessLogic.DTOs;
 using BusinessLogic.Services;
 using Microsoft.AspNetCore.Mvc.Rendering;
@@ -17,6 +17,8 @@ public sealed class DocumentIndexViewModel
 
     public IReadOnlyList<DocumentListItemDto> Documents { get; set; } = Array.Empty<DocumentListItemDto>();
 
+    public bool CanUpload { get; set; }
+
     public List<SelectListItem> Subjects { get; set; } = new();
 
     public List<SelectListItem> Chapters { get; set; } = new();
@@ -28,10 +30,9 @@ public sealed class DocumentUploadViewModel
     [Display(Name = "Môn học")]
     public int SubjectId { get; set; }
 
+    [Range(1, int.MaxValue, ErrorMessage = "Vui lòng chọn chương.")]
     [Display(Name = "Chương")]
-    [Required(ErrorMessage = "Vui lòng nhập tên chương.")]
-    [StringLength(250, MinimumLength = 2, ErrorMessage = "Tên chương phải từ 2 đến 250 ký tự.")]
-    public string ChapterTitle { get; set; } = string.Empty;
+    public int ChapterId { get; set; }
 
     [Required(ErrorMessage = "Vui lòng nhập tiêu đề.")]
     [StringLength(DocumentUploadRules.MaxTitleLength, MinimumLength = 2, ErrorMessage = "Tiêu đề phải từ 2 đến 250 ký tự.")]
@@ -49,6 +50,7 @@ public sealed class DocumentUploadViewModel
 
     public List<SelectListItem> Subjects { get; set; } = new();
 
+    public List<SelectListItem> Chapters { get; set; } = new();
 }
 
 public sealed class DocumentDetailsViewModel

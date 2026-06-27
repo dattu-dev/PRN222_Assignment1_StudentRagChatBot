@@ -6,7 +6,9 @@ public interface ISubjectRepository
 {
     Task<IReadOnlyList<Subject>> GetSubjectsAsync(int userId, CancellationToken cancellationToken = default);
 
-    Task<Subject?> GetSubjectByIdAsync(int subjectId, int userId, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<Subject>> GetAllSubjectsAsync(CancellationToken cancellationToken = default);
+
+    Task<Subject?> GetSubjectByIdAsync(int subjectId, int? userId = null, CancellationToken cancellationToken = default);
 
     Task<bool> SubjectNameExistsAsync(
         string name,
@@ -20,7 +22,7 @@ public interface ISubjectRepository
 
     Task<IReadOnlyList<Chapter>> GetChaptersAsync(int subjectId, int userId, CancellationToken cancellationToken = default);
 
-    Task<Chapter?> GetChapterByIdAsync(int chapterId, int userId, CancellationToken cancellationToken = default);
+    Task<Chapter?> GetChapterByIdAsync(int chapterId, int? userId = null, CancellationToken cancellationToken = default);
 
     Task<int> GetNextChapterNumberAsync(int subjectId, CancellationToken cancellationToken = default);
 

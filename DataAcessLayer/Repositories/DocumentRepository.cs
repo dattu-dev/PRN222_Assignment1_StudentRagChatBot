@@ -17,6 +17,7 @@ public sealed class DocumentRepository : IDocumentRepository
         int? chapterId,
         string? searchTerm,
         int? uploadedByUserId,
+        int? lecturerAssignedUserId = null,
         CancellationToken cancellationToken = default)
     {
         IQueryable<Document> query = _context.Documents
@@ -38,6 +39,11 @@ public sealed class DocumentRepository : IDocumentRepository
         if (uploadedByUserId.HasValue)
         {
             query = query.Where(document => document.UploadedByUserId == uploadedByUserId.Value);
+        }
+
+        if (lecturerAssignedUserId.HasValue)
+        {
+            query = query.Where(document => document.Subject.LecturerCourses.Any(lc => lc.UserId == lecturerAssignedUserId.Value));
         }
 
         if (!string.IsNullOrWhiteSpace(searchTerm))
@@ -77,12 +83,36 @@ public sealed class DocumentRepository : IDocumentRepository
 
     public async Task<IReadOnlyList<Subject>> GetSubjectsAsync(
         int userId,
+        bool isCourseHeadOnly = false,
+        bool isLecturerAssignedOnly = false,
         CancellationToken cancellationToken = default)
     {
+        if (isCourseHeadOnly)
+        {
+            return await _context.LecturerCourses
+                .AsNoTracking()
+                .Include(lc => lc.Subject)
+                .Where(lc => lc.UserId == userId && lc.AccessLevel == "CourseHead" && lc.Subject.IsActive)
+                .Select(lc => lc.Subject)
+                .OrderBy(s => s.Code)
+                .ToListAsync(cancellationToken);
+        }
+
+        if (isLecturerAssignedOnly)
+        {
+            return await _context.LecturerCourses
+                .AsNoTracking()
+                .Include(lc => lc.Subject)
+                .Where(lc => lc.UserId == userId && lc.Subject.IsActive)
+                .Select(lc => lc.Subject)
+                .OrderBy(s => s.Code)
+                .ToListAsync(cancellationToken);
+        }
+
         return await _context.Subjects
             .AsNoTracking()
-            .Where(subject => subject.IsActive && subject.CreatedByUserId == userId)
-            .OrderBy(subject => subject.Code)
+            .Where(s => s.IsActive)
+            .OrderBy(s => s.Code)
             .ToListAsync(cancellationToken);
     }
 
@@ -124,16 +154,21 @@ public sealed class DocumentRepository : IDocumentRepository
 
     public Task<Chapter?> GetChapterByIdAsync(
         int chapterId,
-        int userId,
+        int? userId = null,
         CancellationToken cancellationToken = default)
     {
-        return _context.Chapters
+        IQueryable<Chapter> query = _context.Chapters
             .AsNoTracking()
-            .Include(chapter => chapter.Subject)
-            .FirstOrDefaultAsync(
-                chapter => chapter.ChapterId == chapterId &&
-                           chapter.Subject.CreatedByUserId == userId,
-                cancellationToken);
+            .Include(chapter => chapter.Subject);
+
+        if (userId.HasValue)
+        {
+            query = query.Where(chapter => chapter.Subject.CreatedByUserId == userId.Value);
+        }
+
+        return query.FirstOrDefaultAsync(
+            chapter => chapter.ChapterId == chapterId,
+            cancellationToken);
     }
 
     public async Task<Chapter> GetOrCreateChapterAsync(
@@ -179,6 +214,18 @@ public sealed class DocumentRepository : IDocumentRepository
     public async Task AddDocumentAsync(Document document, CancellationToken cancellationToken = default)
     {
         await _context.Documents.AddAsync(document, cancellationToken);
+    }
+
+    public Task<Document?> GetDocumentByHashAsync(
+        string fileHash,
+        int subjectId,
+        CancellationToken cancellationToken = default)
+    {
+        return _context.Documents
+            .AsNoTracking()
+            .FirstOrDefaultAsync(
+                d => d.FileHash == fileHash && d.SubjectId == subjectId,
+                cancellationToken);
     }
 
     public void DeleteDocument(Document document)
